@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StrataSketch · 地质剖面</title>
+  <link href="./style.css" rel="stylesheet">
+  <script type="module" src="./src/workbench/main.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <p class="brand">StrataSketch</p>
+      <h1 id="profile-title">北岬合成剖面</h1>
+      <p id="datum" class="muted"></p>
+    </div>
+    <div class="actions">
+      <button id="undo" type="button">撤销</button>
+      <button id="redo" type="button">重做</button>
+    </div>
+  </header>
+  <main>
+    <div class="layout">
+      <section class="drawing card" aria-label="地质剖面">
+        <div class="figure-heading">
+          <h2>剖面编辑</h2>
+          <label for="scale">纵横比
+            <select id="scale">
+              <option value="0.5">0.5×</option>
+              <option value="1">1×</option>
+              <option value="1.8">1.8×</option>
+              <option value="2.5">2.5×</option>
+            </select>
+          </label>
+        </div>
+        <div class="viewport">
+          <svg id="section" role="img" aria-label="地层剖面与断层接触。使用控制点选择器进行键盘编辑。"></svg>
+        </div>
+        <ul id="legend" aria-label="层体图例"></ul>
+      </section>
+      <aside class="sidebar" aria-label="剖面工具">
+        <section class="card panel" aria-labelledby="edit-heading">
+          <h2 id="edit-heading">控制点</h2>
+          <label class="stack" for="control">层界 · 断块 · 里程<select id="control"></select></label>
+          <p id="point-location" class="reading"></p>
+          <div id="point-tools" class="actions">
+            <button id="shallower" type="button" aria-describedby="keyboard-help">变浅 1 m</button>
+            <button id="deeper" type="button" aria-describedby="keyboard-help">加深 1 m</button>
+          </div>
+          <p class="muted" id="keyboard-help">深度按钮聚焦时可用 ↑ / ↓ 移动 1 m，配合 Shift 移动 5 m。按 Esc 取消拖动。</p>
+        </section>
+        <section class="card panel" aria-labelledby="fault-heading">
+          <h2 id="fault-heading">断层</h2>
+          <form id="fault-form" class="stack">
+            <label class="stack" for="throw">错距（东块深度 − 西块深度，m）
+              <input id="throw" type="number" step="1" required>
+            </label>
+            <button>应用错距</button>
+          </form>
+          <table>
+            <caption>断面接触区间</caption>
+            <thead><tr><th scope="col">西块</th><th scope="col">东块</th><th scope="col">深度</th></tr></thead>
+            <tbody id="contacts"></tbody>
+          </table>
+        </section>
+      </aside>
+    </div>
+    <section class="card sharing" aria-labelledby="share-heading">
+      <div><h2 id="share-heading">发布与回放</h2><p class="muted">SVG 用于出图，JSON 快照用于继续解释。</p></div>
+      <div class="actions">
+        <button id="publish-svg" type="button">发布 SVG</button>
+        <button id="publish-data" type="button">下载快照</button>
+      </div>
+      <label class="stack" for="replay">回放 JSON 快照
+        <input type="file" id="replay" accept=".json,application/json">
+      </label>
+    </section>
+    <p role="status" id="status"></p>
+    <section class="card report-workbench" id="analysis"></section>
+  </main>
+</body>
+</html>

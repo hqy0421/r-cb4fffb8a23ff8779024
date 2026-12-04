@@ -1,0 +1,82 @@
+:root {
+  color-scheme: light;
+  font: 15px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+  color: #223734;
+  background: #efeee7;
+  --paper: #fdfbf6;
+  --border: #cfcfc1;
+  --muted: #4b5c56;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main, .masthead { max-width: 1320px; margin-inline: auto; padding: 0 28px; }
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  padding-top: 27px;
+  padding-bottom: 19px;
+}
+p { margin: .35rem 0 0; }
+.brand { color: #345d53; font-weight: 700; letter-spacing: .04em; }
+h1 { margin: .14rem 0 0; font-size: clamp(1.5rem, 4vw, 2.2rem); letter-spacing: .025em; }
+h2 { margin: 0 0 .65rem; font-size: 1.05rem; }
+.muted { color: var(--muted); font-size: .87rem; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); gap: 1rem; align-items: start; }
+.card { background: var(--paper); border: 1px solid var(--border); border-radius: .65rem; }
+.drawing, .panel, .sharing { padding: 1rem; }
+.sidebar { display: grid; gap: 1rem; }
+.figure-heading, .sharing { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.figure-heading { margin-bottom: .65rem; }
+.figure-heading h2, .sharing h2 { margin: 0; }
+.viewport { border: 1px solid #d5d0c3; border-radius: .3rem; overflow: auto; }
+svg { display: block; width: 100%; min-width: 520px; touch-action: none; }
+svg [data-control] { cursor: ns-resize; }
+#legend { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; padding: 0; margin: .8rem 0 0; list-style: none; }
+#legend li { display: flex; align-items: center; gap: .4rem; }
+#legend span { width: 1rem; height: .8rem; border: 1px solid #45564e; }
+.actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+.stack { display: grid; gap: .3rem; min-width: 0; }
+button, select, input { font: inherit; color: inherit; max-width: 100%; }
+button, select, input[type=number] { border: 1px solid #8e9b92; background: #f8f7ee; border-radius: .3rem; padding: .35rem .55rem; }
+button { cursor: pointer; font-weight: 650; }
+button:disabled { cursor: default; opacity: .45; }
+button:hover:enabled { background: #e7eee1; }
+:focus-visible { outline: 3px solid #226c79; outline-offset: 2px; }
+.reading { margin: .5rem 0; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; margin-top: .8rem; font-size: .87rem; }
+caption { text-align: left; font-weight: 650; }
+td, th { padding: .32rem 0; border-bottom: 1px solid #dddcd1; text-align: left; }
+.sharing { margin-top: 1rem; }
+#status { min-height: 2.2rem; margin: .65rem 0; color: #693528; }
+@media (max-width: 870px) {
+  main, .masthead { padding-inline: 14px; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+}
+
+.report-workbench { padding: 1.25rem; margin: 1rem 0 2rem; }
+.report-card { padding: .85rem 0; }
+.report-card h3, .report-card h4 { margin: .3rem 0 .6rem; }
+.report-card > * + * { margin-top: .65rem; }
+.report-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin: .35rem 0; }
+.report-actions button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
+.report-table { overflow: auto; max-height: 28rem; border: 1px solid #bbb; }
+.report-table table { width: 100%; }
+.report-table th { background: #e8e2d6; position: sticky; top: 0; }
+.report-table td, .report-table th { min-width: 4rem; }
+.report-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); }
+.report-facts { display: grid; grid-template-columns: auto 1fr; gap: .3rem .85rem; }
+.report-facts dt { font-weight: 650; }
+.report-facts dd { margin: 0; }
+.report-card textarea { font: inherit; padding: .5rem; resize: vertical; }
+.report-card input[type=number] { width: min(12rem, 100%); }
+.theme-samples { display: flex; flex-wrap: wrap; gap: .4rem; }
+.theme-samples span { border-left: .6rem solid; padding: .35rem .7rem; }
+
+.paper-preview, .template-figure svg { width: 100%; min-height: 22rem; }
+.paper-preview { border: 1px solid #ccc; }
+
+.horizon-curve { width: 100%; height: 280px; border: 1px solid #ccc; }
+.report-layer-label { padding-left: .45rem; }
