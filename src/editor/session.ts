@@ -27,6 +27,35 @@ export function propose(section: Section, control: Control, point: Point, snapRa
   return issue ? { section, issue } : { section: next, snapped: crossing };
 }
 
+export type Nudge = { depth: number; draft?: Draft; limited: boolean };
+
+// Walk from the last legal depth toward the requested one, stopping at the last
+// legal step if a thickness or depth limit is reached. The returned draft always
+// matches the returned depth so a preview can be held across repeated keypresses.
+export function nudgeDepth(section: Section, control: Control, from: number, to: number, snapRadius: number): Nudge {
+  const point = controlPoint(section, control);
+  if (!point || !Number.isFinite(to)) return { depth: from, limited: true };
+  const direction = Math.sign(to - from);
+  if (!direction) return { depth: from, limited: false };
+  let depth = from;
+  let draft: Draft | undefined;
+  let limited = false;
+  while (true) {
+    const next = depth + direction;
+    if (direction > 0 ? next > to : next < to) break;
+    // The walk settles on the deepest legal depth even when only the holding state moves.
+    const attempt = propose(section, control, { x: point.x, z: next }, snapRadius);
+    if (attempt.issue) {
+      limited = true;
+      break;
+    }
+    depth = next;
+    if (attempt.section !== section) draft = attempt;
+    if (next === to) break;
+  }
+  return { depth, draft, limited };
+}
+
 export function proposeThrow(section: Section, value: number): Draft {
   if (value === section.fault.throw) return { section };
   if (!Number.isInteger(value)) return { section, issue: '错距须为整数米。' };

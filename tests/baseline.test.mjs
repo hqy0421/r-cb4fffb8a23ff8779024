@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { controlPoint, syntheticSection } from '../dist/src/model/section.js';
 import { contacts, topologyIssue } from '../dist/src/topology/contacts.js';
-import { propose, proposeThrow, Session } from '../dist/src/editor/session.js';
+import { nudgeDepth, propose, proposeThrow, Session } from '../dist/src/editor/session.js';
 import { projection } from '../dist/src/scene/profile.js';
 import { readSnapshot, writeSnapshot, writeSvg } from '../dist/src/release/package.js';
 
@@ -101,4 +101,47 @@ test('published snapshot restores view, layer endpoints and vector contacts', ()
   assert.throws(() => readSnapshot(JSON.stringify(changed)), /错距/);
   changed.format = 'stratasketch/0';
   assert.throws(() => readSnapshot(JSON.stringify(changed)), /版本/);
+});
+
+test('a held nudge settles at the last legal depth and one undo returns to the press state', () => {
+  const start = initial();
+  // Surface west fault tip sits at 16 m; surface east tip is held at 34 m by the throw.
+  const surface = { horizon: 'surface', side: 'west', index: 3 };
+  const partner = { horizon: 'surface', side: 'east', index: 0 };
+  const down = nudgeDepth(start.section, surface, 16, 16 + 60, 12);
+  assert.equal(down.limited, true);
+  // The preview stops at the deepest legal depth, 51 m, where the east tip is still 18 m lower.
+  assert.equal(down.depth, 51);
+  assert.equal(controlPoint(down.draft.section, surface).z, 51);
+  assert.equal(controlPoint(down.draft.section, partner).z, 69);
+  // The preview never mutates the committed section.
+  assert.equal(controlPoint(start.section, surface).z, 16);
+  assert.equal(controlPoint(start.section, partner).z, 34);
+
+  const session = new Session(start);
+  session.commit({ ...start, section: down.draft.section });
+  assert.equal(controlPoint(session.current.section, surface).z, down.depth);
+  session.undo();
+  assert.equal(controlPoint(session.current.section, surface).z, 16);
+});
+
+test('repeated steps stop on a limit instead of skipping past it', () => {
+  const { section } = initial();
+  const surface = { horizon: 'surface', side: 'west', index: 3 };
+  let depth = 16;
+  let draft;
+  let limited = false;
+  for (let count = 0; count < 10 && !limited; count += 1) {
+    const step = nudgeDepth(section, surface, depth, depth + 5, 12);
+    depth = step.depth;
+    draft = step.draft ?? draft;
+    limited = step.limited;
+  }
+  assert.equal(limited, true);
+  assert.equal(depth, 51);
+  assert.equal(controlPoint(draft.section, { horizon: 'surface', side: 'east', index: 0 }).z, depth + 18);
+  // A nudge past the shallowest legal depth stops at 0 m rather than jumping the limit.
+  const up = nudgeDepth(section, surface, 16, 16 - 30, 12);
+  assert.equal(up.limited, true);
+  assert.equal(up.depth, 0);
 });

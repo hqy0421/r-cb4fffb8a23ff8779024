@@ -1,6 +1,6 @@
 import { newAnalysis } from './analysis.js';
-import { propose, proposeThrow, Session } from '../editor/session.js';
-import type { Draft } from '../editor/session.js';
+import { nudgeDepth, propose, proposeThrow, Session } from '../editor/session.js';
+import type { Draft, Nudge } from '../editor/session.js';
 import { controlPoint, controls, syntheticSection } from '../model/section.js';
 import type { Control, Point, Side } from '../model/section.js';
 import { readSnapshot, writeSnapshot, writeSvg } from '../release/package.js';
@@ -29,6 +29,9 @@ let importGeneration = 0;
 const snapRadius = 12;
 type Gesture = { pointerId: number; control: Control; grab: Point; origin: Point; draft?: Draft };
 let gesture: Gesture | undefined;
+// One key hold (press → release) is one edit: previews stay temporary until keyup.
+type Hold = { depth: number; nudge: Nudge };
+let hold: Hold | undefined;
 
 function announce(message: string): void {
   status.textContent = message;
@@ -102,16 +105,73 @@ function pointerPoint(event: PointerEvent): Point | undefined {
 
 function apply(draft: Draft, message: string): void {
   session.commit({ ...session.current, section: draft.section });
+  // A committed edit starts a new hold window for following nudges.
+  hold = undefined;
   render();
   announce(draft.issue ?? (draft.snapped ? '已在断层边成对吸附。' : message));
 }
 
-function cancelGesture(): void {
+function clearGesture(): void {
   if (!gesture) return;
   const { pointerId } = gesture;
   gesture = undefined;
   if (svg.hasPointerCapture(pointerId)) svg.releasePointerCapture(pointerId);
+}
+
+function cancelGesture(): void {
+  if (!gesture) return;
+  clearGesture();
   renderFigure();
+}
+
+function holdPreview(draft: Draft | undefined): void {
+  renderFigure(draft);
+}
+
+function cancelHold(): boolean {
+  if (!hold) return false;
+  hold = undefined;
+  renderFigure();
+  return true;
+}
+
+function pressHold(direction: 1 | -1, shift: boolean): void {
+  const { section } = session.current;
+  const control = controls(section)[selected];
+  const point = controlPoint(section, control)!;
+  if (gesture) clearGesture();
+  if (hold) cancelHold();
+  hold = { depth: point.z, nudge: { depth: point.z, limited: false } };
+  step(direction, shift);
+}
+
+// Key autorepeat or a further press extends the same hold from the last preview.
+function step(direction: 1 | -1, shift: boolean): void {
+  const { section } = session.current;
+  const control = controls(section)[selected];
+  if (gesture) clearGesture();
+  if (!hold) return;
+  const result = nudgeDepth(section, control, hold.nudge.depth, hold.nudge.depth + direction * (shift ? 5 : 1), snapRadius);
+  // A step blocked by the limit keeps the last legal preview on screen.
+  hold.nudge = result.depth === hold.nudge.depth
+    ? { ...hold.nudge, limited: result.limited }
+    : result;
+  holdPreview(hold.nudge.draft);
+}
+
+// Release settles one hold as one edit — but only if the final step still moved.
+// A release after a press that previewed nothing, or after hitting the limit, keeps
+// the last legal preview on screen while withdrawing the draft.
+function finishHold(): void {
+  const active = hold;
+  if (!active) return;
+  if (!active.nudge.draft || active.nudge.depth === active.depth) {
+    cancelHold();
+    return;
+  }
+  hold = undefined;
+  apply(active.nudge.draft,
+    active.nudge.limited ? '已停在最后一个合法深度。' : '已调整控制点深度。');
 }
 
 function movePoint(event: PointerEvent, active: Gesture): Draft | undefined {
@@ -131,6 +191,7 @@ svg.addEventListener('pointerdown', event => {
   const origin = control && controlPoint(section, control);
   if (!origin) return;
   event.preventDefault();
+  cancelHold();
   selected = Number(handle);
   picker.value = String(selected);
   gesture = { pointerId: event.pointerId, control, grab, origin };
@@ -159,33 +220,43 @@ for (const eventName of ['pointercancel', 'lostpointercapture'] as const) {
   });
 }
 
-function nudge(delta: number): void {
-  cancelGesture();
-  const { section } = session.current;
-  const control = controls(section)[selected];
-  const { x, z } = controlPoint(section, control)!;
-  apply(propose(section, control, { x, z: z + delta }, snapRadius), '已调整控制点深度。');
-}
-
 picker.addEventListener('change', () => {
+  // Leaving the current point withdraws its preview, visible while the picker refreshes.
+  const withdrew = cancelHold();
   cancelGesture();
   selected = Number(picker.value);
-  renderFigure();
+  render();
+  if (withdrew) announce('深度预览已撤回。');
 });
 editPanel.addEventListener('keydown', event => {
   if (!(event.target instanceof HTMLButtonElement) || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
-  nudge((event.key === 'ArrowUp' ? -1 : 1) * (event.shiftKey ? 5 : 1));
+  if (!event.repeat) pressHold(event.key === 'ArrowUp' ? -1 : 1, event.shiftKey);
+  else step(event.key === 'ArrowUp' ? -1 : 1, event.shiftKey);
 });
-element('#shallower').addEventListener('click', () => nudge(-1));
-element('#deeper').addEventListener('click', () => nudge(1));
+editPanel.addEventListener('keyup', event => {
+  if (!(event.target instanceof HTMLButtonElement) || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  finishHold();
+});
+editPanel.addEventListener('blur', () => {
+  if (cancelHold()) announce('深度预览已撤回。');
+}, true);
+element('#shallower').addEventListener('click', () => { pressHold(-1, false); finishHold(); });
+element('#deeper').addEventListener('click', () => { pressHold(1, false); finishHold(); });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || !gesture) return;
-  cancelGesture();
-  announce('移动已取消。');
+  if (event.key !== 'Escape') return;
+  if (gesture) {
+    cancelGesture();
+    announce('移动已取消。');
+  }
+  if (hold) {
+    cancelHold();
+    announce('深度预览已撤回。');
+  }
 });
 scale.addEventListener('change', () => {
   cancelGesture();
+  cancelHold();
   session.view(Number(scale.value));
   render();
   announce('已切换纵横比例。');
@@ -193,10 +264,12 @@ scale.addEventListener('change', () => {
 element<HTMLFormElement>('#fault-form').addEventListener('submit', event => {
   event.preventDefault();
   cancelGesture();
+  cancelHold();
   apply(proposeThrow(session.current.section, throwField.valueAsNumber), '已设定断层错距。');
 });
 undo.addEventListener('click', () => {
   cancelGesture();
+  cancelHold();
   session.undo();
   render();
   if (undo.disabled && !redo.disabled) redo.focus();
@@ -204,6 +277,7 @@ undo.addEventListener('click', () => {
 });
 redo.addEventListener('click', () => {
   cancelGesture();
+  cancelHold();
   session.redo();
   render();
   if (redo.disabled && !undo.disabled) undo.focus();
